@@ -46,11 +46,11 @@ const CDN_SOURCE = 'https://cdn.cocoapods.org/';
 // [테스트용] AdMob 미디에이션 어댑터 의존성 — 실제 배포 시엔 앱 개발자가 가이드대로 추가
 const ANDROID_ADAPTER_DEPS = `
     // === [AdWhale 테스트용] 미디에이션 어댑터 (배포 시엔 가이드 보고 앱에서 직접 추가) ===
-    implementation "net.adwhale.sdk.cauly.adapter:cauly-sdk:3.5.47.2"
-    implementation "net.adwhale.sdk.admize.adapter:admize-sdk:1.0.10.0"
-    implementation "net.adwhale.sdk.adfit.adapter:adfit-sdk:3.21.17.8"
-    implementation "net.adwhale.sdk.admob.adapter:admob-sdk:25.4.0.0"
-    implementation "net.adwhale.sdk.levelplay.adapter:levelplay-sdk:8.12.0.8"
+    implementation "net.adwhale.sdk.cauly.adapter:cauly-sdk:3.5.47.3"
+    implementation "net.adwhale.sdk.admize.adapter:admize-sdk:1.0.10.1"
+    implementation "net.adwhale.sdk.adfit.adapter:adfit-sdk:3.21.17.9"
+    implementation "net.adwhale.sdk.admob.adapter:admob-sdk:25.4.0.1"
+    implementation "net.adwhale.sdk.levelplay.adapter:levelplay-sdk:8.12.0.9"
     implementation 'com.google.ads.mediation:applovin:13.6.4.2' // Admob-AppLovin
     implementation 'com.google.ads.mediation:fyber:8.4.7.1' // Admob-DT Exchange
     implementation 'com.google.ads.mediation:inmobi:11.4.1.2' // Admob-InMobi

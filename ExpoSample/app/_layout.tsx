@@ -74,6 +74,8 @@ export default function RootLayout() {
                 'message:',
                 e.message,
               );
+              // 종료 팝업은 뒤로가기에서만 띄운다. 노출에 실패해도 사용자가 원한 앱 종료를 이어서 한다.
+              BackHandler.exitApp();
             },
             onClosed: () => {
               exitPopupLoadedRef.current = false;
