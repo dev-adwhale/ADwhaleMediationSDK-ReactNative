@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
+  AppState,
   BackHandler,
   Platform,
   SafeAreaView,
@@ -247,7 +248,10 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
 
   // ─── 배너 광고 상태 ──────────────────────────────────────────────────────
   const [loadBannerAd, setLoadBannerAd] = useState(false);
-  const [isBannerAdLoaded, setIsBannerAdLoaded] = useState(false);
+  const [bannerActive, setBannerActive] = useState(false); // [광고 로드]로 배너를 만들었는지
+  const [hideBanner, setHideBanner] = useState(false); // 배너 영역을 숨길지
+  const bannerHasAd = useRef(false); // 배너가 광고를 받은 적이 있는지
+  const bannerNeedsReload = useRef(false); // 자동 갱신이 멈춰 다시 로드해야 하는지
   const [bannerKey, setBannerKey] = useState(0);
   const [activeBannerSize, setActiveBannerSize] = useState<AdWhaleAdSize>(
     AdWhaleAdSize.BANNER_320x50,
@@ -271,6 +275,9 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
   const [nativeAdViewKey, setNativeAdViewKey] = useState(0);
   const [isNativeLoaded, setIsNativeLoaded] = useState(false);
   const [isNativeShown, setIsNativeShown] = useState(false);
+  const [hideNative, setHideNative] = useState(false); // 띄운 네이티브 광고 영역을 숨길지
+  const nativeNeedsReload = useRef(false); // 다시 로드해야 하는지
+  const nativeShowAfterReload = useRef(false); // 다시 로드한 광고를 바로 띄울지
   const templateRef = useRef<AdWhaleNativeTemplateHandle | null>(null);
   const customRef = useRef<AdWhaleNativeCustomHandle | null>(null);
 
@@ -278,6 +285,29 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
   useEffect(() => {
     AdWhaleMediationAds.initialize().catch(() => {});
   }, []);
+
+  // ─── 앱 복귀 시 다시 로드 ────────────────────────────────────────────────
+  // 배너·네이티브 광고는 로드에 실패하면 자동 갱신이 멈춥니다. 앱으로 돌아왔을 때 같은 광고 객체로 다시 로드합니다.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active') return;
+      if (bannerNeedsReload.current) {
+        bannerNeedsReload.current = false;
+        // loadAd 를 false 에서 true 로 바꾸면 같은 배너로 다시 로드합니다.
+        setLoadBannerAd(true);
+      }
+      if (nativeNeedsReload.current) {
+        nativeNeedsReload.current = false;
+        // 다시 로드하면 이전 광고는 지워지고, 새 광고는 showAd() 뒤에 보입니다.
+        nativeShowAfterReload.current = isNativeShown;
+        if (isNativeShown) {
+          setHideNative(true);
+        }
+        (selectedAdType === 4 ? customRef : templateRef).current?.loadAd();
+      }
+    });
+    return () => subscription.remove();
+  }, [selectedAdType, isNativeShown]);
 
   // ─── 초기 TFUA / MaxRating 적용 ─────────────────────────────────────────
   useEffect(() => {
@@ -502,7 +532,10 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
     setActiveBannerSize(selectedBannerSize);
     setBannerKey(k => k + 1);
     setLoadBannerAd(true);
-    setIsBannerAdLoaded(false);
+    setBannerActive(true);
+    setHideBanner(false);
+    bannerHasAd.current = false;
+    bannerNeedsReload.current = false;
 
     const adaptiveInfo =
       selectedBannerSize === AdWhaleAdSize.ADAPTIVE_ANCHOR
@@ -552,6 +585,9 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
       case 3: {
         setIsNativeLoaded(false);
         setIsNativeShown(false);
+        setHideNative(false);
+        nativeNeedsReload.current = false;
+        nativeShowAfterReload.current = false;
         setNativeAdViewKey(k => k + 1);
         setDebugInfo(`네이티브 템플릿 광고 로드 시작...\npid: ${uid}\n`);
         setTimeout(() => templateRef.current?.loadAd(), 50);
@@ -561,6 +597,9 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
         const customUid = isIos ? AdConfig.iosNativeAdUnitId : uid;
         setIsNativeLoaded(false);
         setIsNativeShown(false);
+        setHideNative(false);
+        nativeNeedsReload.current = false;
+        nativeShowAfterReload.current = false;
         setNativeAdViewKey(k => k + 1);
         setDebugInfo(`네이티브 커스텀 광고 로드 시작...\npid: ${customUid}\n`);
         setTimeout(() => customRef.current?.loadAd(), 50);
@@ -615,6 +654,7 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
         templateRef.current?.showAd();
         setIsNativeLoaded(false);
         setIsNativeShown(true);
+        setHideNative(false);
         break;
       case 4:
         if (!isNativeLoaded) {
@@ -624,6 +664,7 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
         customRef.current?.showAd();
         setIsNativeLoaded(false);
         setIsNativeShown(true);
+        setHideNative(false);
         break;
       case 5:
         if (!isAppOpenLoaded) {
@@ -647,18 +688,32 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
   // ─── 뷰 초기화 ───────────────────────────────────────────────────────────
   const handleClearAds = useCallback(() => {
     setLoadBannerAd(false);
-    setIsBannerAdLoaded(false);
+    setBannerActive(false);
+    setHideBanner(false);
+    bannerHasAd.current = false;
+    bannerNeedsReload.current = false;
     setIsInterstitialLoaded(false);
     setIsRewardLoaded(false);
     setIsAppOpenLoaded(false);
     setIsNativeLoaded(false);
     setIsNativeShown(false);
+    setHideNative(false);
+    nativeNeedsReload.current = false;
+    nativeShowAfterReload.current = false;
     setNativeAdViewKey(k => k + 1);
     setDebugInfo('Please touch [광고 로드] button.');
   }, []);
 
   // ─── 네이티브 이벤트 핸들러 ─────────────────────────────────────────────
   const handleNativeAdLoaded = useCallback(() => {
+    if (nativeShowAfterReload.current) {
+      // 앱 복귀 때 다시 로드한 광고는 바로 showAd() 로 띄웁니다.
+      nativeShowAfterReload.current = false;
+      (selectedAdType === 4 ? customRef : templateRef).current?.showAd();
+      setHideNative(false);
+      setDebugInfo('네이티브 광고 다시 로드 완료\n');
+      return;
+    }
     setIsNativeLoaded(true);
     setDebugInfo(
       selectedAdType === 4
@@ -667,18 +722,33 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
     );
   }, [selectedAdType]);
 
+  // 로드에 실패하면 앱으로 돌아올 때 다시 로드합니다.
+  // Android 는 자동 갱신이 실패해도 띄워 둔 광고가 그대로 보입니다. 그 밖에는 광고가 없으니 영역을 숨깁니다.
+  const handleNativeLoadFailed = useCallback(() => {
+    nativeNeedsReload.current = true;
+    nativeShowAfterReload.current = false;
+    if (!(Platform.OS === 'android' && isNativeShown)) {
+      setHideNative(true);
+    }
+  }, [isNativeShown]);
+
   const handleNativeTemplateLoadFailed = useCallback(
     (e: AdWhaleNativeTemplateError) => {
       setIsNativeLoaded(false);
       setDebugInfo(`네이티브 광고 로드 실패: ${e.statusCode} - ${e.message}\n`);
+      handleNativeLoadFailed();
     },
-    [],
+    [handleNativeLoadFailed],
   );
 
-  const handleNativeCustomLoadFailed = useCallback((e: AdWhaleNativeCustomError) => {
-    setIsNativeLoaded(false);
-    setDebugInfo(`네이티브 광고 로드 실패: ${e.statusCode} - ${e.message}\n`);
-  }, []);
+  const handleNativeCustomLoadFailed = useCallback(
+    (e: AdWhaleNativeCustomError) => {
+      setIsNativeLoaded(false);
+      setDebugInfo(`네이티브 광고 로드 실패: ${e.statusCode} - ${e.message}\n`);
+      handleNativeLoadFailed();
+    },
+    [handleNativeLoadFailed],
+  );
 
   // ─── Render Helper ───────────────────────────────────────────────────────
   const renderRadio = (
@@ -736,7 +806,8 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
         <NativeCustomView
           key={`custom-${nativeAdViewKey}`}
           ref={customRef}
-          style={styles.nativeAdContainer}
+          // 숨길 때는 컴포넌트를 빼지 않고 높이만 0으로 줄입니다(빼면 광고 객체가 정리됩니다)
+          style={[styles.nativeAdContainer, hideNative && styles.adHidden]}
           placementUid={isIos ? AdConfig.iosNativeAdUnitId : uid}
           placementName={placementName}
           region={region}
@@ -759,6 +830,7 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
           style={[
             styles.nativeAdContainer,
             height ? {height} : {flex: 1},
+            hideNative && styles.adHidden,
           ]}
           placementUid={uid}
           placementName={placementName}
@@ -826,7 +898,7 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
 
   // ─── 배너 뷰 ─────────────────────────────────────────────────────────────
   const renderBannerView = () => {
-    if (!loadBannerAd && !isBannerAdLoaded) {
+    if (!bannerActive) {
       return (
         <View style={styles.bannerPlaceholder}>
           <Text style={styles.bannerPlaceholderText}>여기에 배너 광고가 노출됩니다.</Text>
@@ -848,10 +920,16 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
     }
 
     return (
-      <View style={[styles.bannerContainer, {height: height + 20}]}>
+      // 숨길 때는 배너를 빼지 않고 높이만 0으로 줄입니다(빼면 광고 객체가 정리됩니다)
+      <View
+        style={[
+          styles.bannerContainer,
+          {height: height + 20},
+          hideBanner && styles.adHidden,
+        ]}>
         <BannerView
           key={`banner-${bannerKey}`}
-          style={[styles.bannerView, {height}]}
+          style={[styles.bannerView, {height}, hideBanner && styles.adHidden]}
           placementUid={isIos ? AdConfig.iosBannerAdUnitId : uid}
           placementName="guide_banner"
           region="서울시 강남구"
@@ -859,13 +937,17 @@ const AdWhaleGuideSampleScreen: React.FC<Props> = ({onBack}) => {
           adSize={activeBannerSize}
           loadAd={loadBannerAd}
           onAdLoaded={() => {
-            setIsBannerAdLoaded(true);
+            bannerHasAd.current = true;
+            setHideBanner(false);
             setLoadBannerAd(false);
             setDebugInfo('배너 광고 로드 성공!\n');
           }}
           onAdLoadFailed={(e: {statusCode?: number; message?: string}) => {
-            setIsBannerAdLoaded(false);
+            // 실패하면 자동 갱신이 멈춥니다. loadAd 를 false 로 두었다가 앱으로 돌아올 때 true 로 바꿔 다시 로드합니다.
+            bannerNeedsReload.current = true;
             setLoadBannerAd(false);
+            // Android 는 받은 광고가 그대로 보이고, iOS 는 광고가 남지 않습니다.
+            setHideBanner(!(Platform.OS === 'android' && bannerHasAd.current));
             setDebugInfo(`배너 광고 로드 실패: ${e.statusCode}, ${e.message}\n`);
           }}
           onAdClicked={() => setDebugInfo('배너 클릭됨\n')}
@@ -1308,6 +1390,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   bannerView: {width: '100%', backgroundColor: 'white'},
+  adHidden: {height: 0, flex: 0, paddingVertical: 0, marginBottom: 0, borderWidth: 0, overflow: 'hidden'},
   bannerPlaceholder: {
     width: '100%',
     height: 60,

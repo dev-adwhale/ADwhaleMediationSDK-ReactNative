@@ -21,7 +21,7 @@ PODS:
   - AdWhaleSDK/Core (1.0.9):
     - Google-Mobile-Ads-SDK (= 13.0.0)
     - GoogleMobileAdsMediationAppLovin (= 13.5.1.0)
-  - AdwhaleSdkReactNative (2.7.1200):
+  - AdwhaleSdkReactNative (2.7.1201):
     - AdWhaleSDK (= 1.0.9)
     - Google-Mobile-Ads-SDK (= 13.0.0)
     - hermes-engine
@@ -46,9 +46,9 @@ PODS:
     - ReactNativeDependencies
     - Yoga
   - AppLovinSDK (13.5.1)
-  - EXConstants (18.0.13):
+  - EXConstants (18.0.14):
     - ExpoModulesCore
-  - Expo (54.0.36):
+  - Expo (54.0.38):
     - ExpoModulesCore
     - hermes-engine
     - RCTRequired
@@ -73,9 +73,9 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - ExpoAsset (12.0.13):
+  - ExpoAsset (12.0.14):
     - ExpoModulesCore
-  - ExpoFileSystem (19.0.23):
+  - ExpoFileSystem (19.0.24):
     - ExpoModulesCore
   - ExpoFont (14.0.12):
     - ExpoModulesCore
@@ -2144,13 +2144,13 @@ DEPENDENCIES:
   - AdwhaleSdkReactNative (from `../node_modules/adwhale-sdk-react-native`)
   - EXConstants (from `../node_modules/expo-constants/ios`)
   - Expo (from `../node_modules/expo`)
-  - ExpoAsset (from `../node_modules/expo-asset/ios`)
-  - ExpoFileSystem (from `../node_modules/expo-file-system/ios`)
+  - ExpoAsset (from `../node_modules/expo/node_modules/expo-asset/ios`)
+  - ExpoFileSystem (from `../node_modules/expo/node_modules/expo-file-system/ios`)
   - ExpoFont (from `../node_modules/expo-font/ios`)
   - ExpoHaptics (from `../node_modules/expo-haptics/ios`)
   - ExpoHead (from `../node_modules/expo-router/ios`)
   - ExpoImage (from `../node_modules/expo-image/ios`)
-  - ExpoKeepAwake (from `../node_modules/expo-keep-awake/ios`)
+  - ExpoKeepAwake (from `../node_modules/expo/node_modules/expo-keep-awake/ios`)
   - ExpoLinking (from `../node_modules/expo-linking/ios`)
   - ExpoModulesCore (from `../node_modules/expo-modules-core`)
   - ExpoSplashScreen (from `../node_modules/expo-splash-screen/ios`)
@@ -2241,7 +2241,7 @@ DEPENDENCIES:
   - Yoga (from `../node_modules/react-native/ReactCommon/yoga`)
 
 SPEC REPOS:
-  https://github.com/dev-adwhale/AdWhaleSDK_iOS:
+  https://github.com/dev-adwhale/AdWhaleSDK_iOS.git:
     - AdWhaleSDK
   trunk:
     - Ads-Global
@@ -2281,9 +2281,9 @@ EXTERNAL SOURCES:
   Expo:
     :path: "../node_modules/expo"
   ExpoAsset:
-    :path: "../node_modules/expo-asset/ios"
+    :path: "../node_modules/expo/node_modules/expo-asset/ios"
   ExpoFileSystem:
-    :path: "../node_modules/expo-file-system/ios"
+    :path: "../node_modules/expo/node_modules/expo-file-system/ios"
   ExpoFont:
     :path: "../node_modules/expo-font/ios"
   ExpoHaptics:
@@ -2293,7 +2293,7 @@ EXTERNAL SOURCES:
   ExpoImage:
     :path: "../node_modules/expo-image/ios"
   ExpoKeepAwake:
-    :path: "../node_modules/expo-keep-awake/ios"
+    :path: "../node_modules/expo/node_modules/expo-keep-awake/ios"
   ExpoLinking:
     :path: "../node_modules/expo-linking/ios"
   ExpoModulesCore:
@@ -2455,12 +2455,12 @@ EXTERNAL SOURCES:
 SPEC CHECKSUMS:
   Ads-Global: fb1fa75ebbf100ab9ff216d81b71a05cf1a73675
   AdWhaleSDK: c667e4708a013f26ea9797a9c60b14fff5ba6d8d
-  AdwhaleSdkReactNative: 697ee79c713187d679500d2efcfaaabc14a4adc1
+  AdwhaleSdkReactNative: 7ab369c9cd250fd448e2a738cf482ad96659f0a0
   AppLovinSDK: 8d9af6c7617e4d35b38aa8393a3e9d161a74b230
-  EXConstants: fce59a631a06c4151602843667f7cfe35f81e271
-  Expo: a3f0f69d893059490516e5e2e4f596264a9e1d44
-  ExpoAsset: 9e5a7c9c0a9fb83ad5b2bb365141f2bd7f289b66
-  ExpoFileSystem: a8e7fb1e958471764fb48d281cf9fa81a9e4d77c
+  EXConstants: 18ac927605517285307ea8f7ffe6fe7ca538eb5d
+  Expo: 19af52c51e0289e46623071773e6ba7f052f0d8f
+  ExpoAsset: 23ffde82c60d84b9e610c7569fba7f2f11e94950
+  ExpoFileSystem: 8e87545aef1d8d31f244edbfdd0780df4e5bac2e
   ExpoFont: dfb7c572372b610da45b41e3b436321fd6a97215
   ExpoHaptics: d3a6375d8dcc3a1083d003bc2298ff654fafb536
   ExpoHead: 33924c5829f9a3f98a5bd432d23c0e02ef64afcc
@@ -2571,6 +2571,6 @@ SPEC CHECKSUMS:
   VungleAds: 1d60d6d08d4adcaa84a401a7e65c35de5cd16ae9
   Yoga: 65431d43277b661ebc7289c6c5d82f64ce42cfe0
 
-PODFILE CHECKSUM: 91604a1a42c928364109ee5033e883e8543e246e
+PODFILE CHECKSUM: dddcac55e695c6ce1607cfea8c3b7ef4c4e4cc2a
 
-COCOAPODS: 1.16.2
+COCOAPODS: 1.17.0

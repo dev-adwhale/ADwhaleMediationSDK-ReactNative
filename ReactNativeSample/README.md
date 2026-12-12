@@ -23,14 +23,14 @@ AdWhale Mediation SDK 를 **Bare React Native (RN CLI)** 환경에서 사용하�
 | Event Callback   | O                 |
 
 ## Version
-샘플에 적용된 React Native SDK 버전은 ```2.7.1200``` 입니다.
+샘플에 적용된 React Native SDK 버전은 ```2.7.1201``` 입니다.
 
 | Native SDK     | React Native SDK |
 |----------------|------------------|
-| Android 2.7.12 | 2.7.1200         |
-| iOS 1.0.9      | 2.7.1200         |
+| Android 2.7.12 | 2.7.1201         |
+| iOS 1.0.9      | 2.7.1201         |
 
-- React Native: `0.83.1`
+- React Native: `0.83.10`
 
 ## 시작하기
 
@@ -153,7 +153,7 @@ npx react-native doctor
 
 - Node.js 18 이상
 - React Native 0.83
-- Kotlin Gradle 플러그인 2.2.0 이상 (AdMob 어댑터 25.4.0.1 사용 시 필수). `android/build.gradle`의 `kotlinVersion`과 `kotlin-gradle-plugin` classpath 버전을 함께 지정합니다
+- Kotlin Gradle 플러그인 2.2.0 이상 (AdMob 어댑터 25.4.0.2 사용 시 필수). `android/build.gradle`의 `kotlinVersion`과 `kotlin-gradle-plugin` classpath 버전을 함께 지정합니다
 - Android Studio / Xcode (네이티브 빌드용)
 - CocoaPods (iOS)
 

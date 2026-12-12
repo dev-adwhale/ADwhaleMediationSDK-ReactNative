@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  AppState,
   Clipboard,
   Dimensions,
   InteractionManager,
@@ -124,6 +125,9 @@ const GuideSampleAndroidScreen: React.FC<GuideSampleAndroidScreenProps> = ({
     AdWhaleAdSize.BANNER_320x50,
   );
   const [bannerAdaptiveW, setBannerAdaptiveW] = useState(0);
+  const [bannerPaused, setBannerPaused] = useState(false); // 로드에 실패해 loadAd 를 false 로 둔 상태
+  const [hideBanner, setHideBanner] = useState(false); // 배너 영역을 숨길지
+  const bannerHasAd = useRef(false); // 배너가 광고를 받은 적이 있는지
 
   // --- 전면 / 보상 / 앱오프닝 ---
   const [interstitialLoaded, setInterstitialLoaded] = useState(false);
@@ -150,6 +154,9 @@ const GuideSampleAndroidScreen: React.FC<GuideSampleAndroidScreenProps> = ({
     useState(false);
   const [nativeFullscreenReveal, setNativeFullscreenReveal] =
     useState(false);
+  const [hideNative, setHideNative] = useState(false); // 네이티브 광고 영역을 숨길지
+  const nativeNeedsReload = useRef(false); // 다시 로드해야 하는지
+  const nativeShowAfterReload = useRef(false); // 다시 로드한 광고를 바로 띄울지
   const templateRef = useRef<AdWhaleNativeTemplateHandle | null>(null);
   const customRef = useRef<AdWhaleNativeCustomHandle | null>(null);
 
@@ -224,6 +231,33 @@ const GuideSampleAndroidScreen: React.FC<GuideSampleAndroidScreenProps> = ({
       });
   }, []);
 
+  // 배너·네이티브 광고는 로드에 실패하면 자동 갱신이 멈춥니다. 앱으로 돌아왔을 때 같은 광고 객체로 다시 로드합니다.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active') {
+        return;
+      }
+      if (bannerPaused) {
+        // loadAd 를 false 에서 true 로 바꾸면 같은 배너로 다시 로드합니다.
+        setBannerPaused(false);
+      }
+      if (nativeNeedsReload.current) {
+        nativeNeedsReload.current = false;
+        // 다시 로드하면 이전 광고는 지워지고, 새 광고는 showAd() 뒤에 보입니다.
+        nativeShowAfterReload.current = nativeShown;
+        if (nativeShown) {
+          setHideNative(true);
+        }
+        if (nativeKind === 'template') {
+          templateRef.current?.loadAd();
+        } else if (nativeKind === 'custom') {
+          customRef.current?.loadAd();
+        }
+      }
+    });
+    return () => subscription.remove();
+  }, [bannerPaused, nativeKind, nativeShown]);
+
   // 네이티브 배너가 0x0으로 측정되기 전에 로드가 걸리지 않도록,
   // 첫 렌더 이후 한 프레임(0ms timeout) 뒤에 loadAd=true로 전환합니다.
   useEffect(() => {
@@ -288,6 +322,8 @@ const GuideSampleAndroidScreen: React.FC<GuideSampleAndroidScreenProps> = ({
     // 하단 배너가 남아 혼동되는 현상을 방지합니다.
     if (newType !== 0) {
       setBannerActive(false);
+      setBannerPaused(false);
+      setHideBanner(false);
       setBannerPlacementUid('');
       setBannerLoadReady(false);
       setBannerLoadNonce(n => n + 1);
@@ -453,6 +489,9 @@ const GuideSampleAndroidScreen: React.FC<GuideSampleAndroidScreenProps> = ({
     setBannerAdaptiveW(adaptiveW);
     setBannerLoadReady(true);
     setBannerActive(true);
+    setBannerPaused(false);
+    setHideBanner(false);
+    bannerHasAd.current = false;
     // loadAd가 이미 true여도 다시 load 되도록, 매 요청마다 remount 유도
     setBannerLoadNonce(n => n + 1);
     setDebugInfo(`배너 요청\nplacement: ${bannerUid}\nsize: ${sizeEnum}\n`);
@@ -520,6 +559,9 @@ const GuideSampleAndroidScreen: React.FC<GuideSampleAndroidScreenProps> = ({
         setNativeKind('template');
         setNativeLoaded(false);
         setNativeShown(false);
+        setHideNative(false);
+        nativeNeedsReload.current = false;
+        nativeShowAfterReload.current = false;
         if (selectedTemplateSize === 'FULLSCREEN') {
           setNativeFullscreenSession(true);
           setNativeFullscreenReveal(false);
@@ -534,6 +576,9 @@ const GuideSampleAndroidScreen: React.FC<GuideSampleAndroidScreenProps> = ({
         setNativeKind('custom');
         setNativeLoaded(false);
         setNativeShown(false);
+        setHideNative(false);
+        nativeNeedsReload.current = false;
+        nativeShowAfterReload.current = false;
         setNativeMountNonce(n => n + 1);
         break;
       case 5:
@@ -606,6 +651,7 @@ const GuideSampleAndroidScreen: React.FC<GuideSampleAndroidScreenProps> = ({
         }
         setNativeLoaded(false);
         setNativeShown(true);
+        setHideNative(false);
         break;
       case 4:
         if (!nativeLoaded || nativeKind !== 'custom') {
@@ -615,6 +661,7 @@ const GuideSampleAndroidScreen: React.FC<GuideSampleAndroidScreenProps> = ({
         customRef.current?.showAd();
         setNativeLoaded(false);
         setNativeShown(true);
+        setHideNative(false);
         break;
       case 5:
         if (!appOpenLoaded) {
@@ -1141,12 +1188,15 @@ const GuideSampleAndroidScreen: React.FC<GuideSampleAndroidScreenProps> = ({
           ) : (
           <View
             onLayout={() => setNativeLayoutReady(true)}
+            // 숨길 때는 광고 뷰를 빼지 않고 높이만 0으로 줄입니다(빼면 광고 객체가 정리됩니다)
             style={{
-              height: (() => {
-                const h = nativeAdHeightForCurrent();
-                return h > 0 ? h : 400;
-              })(),
-              marginBottom: 16,
+              height: hideNative
+                ? 0
+                : (() => {
+                    const h = nativeAdHeightForCurrent();
+                    return h > 0 ? h : 400;
+                  })(),
+              marginBottom: hideNative ? 0 : 16,
               opacity: nativeShown ? 1 : 0.02,
             }}>
             {nativeKind === 'template' ? (
@@ -1160,11 +1210,26 @@ const GuideSampleAndroidScreen: React.FC<GuideSampleAndroidScreenProps> = ({
                 gcoder={{ lt: 37.48, lng: 126.89 }}
                 style={{ flex: 1, width: '100%' }}
                 onNativeAdLoaded={() => {
+                  if (nativeShowAfterReload.current) {
+                    // 앱 복귀 때 다시 로드한 광고는 바로 showAd() 로 띄웁니다.
+                    nativeShowAfterReload.current = false;
+                    templateRef.current?.showAd();
+                    setHideNative(false);
+                    setDebugInfo('네이티브 템플릿 다시 로드 완료\n');
+                    return;
+                  }
                   setNativeLoaded(true);
                   setDebugInfo('네이티브 템플릿 로드 완료\n');
                 }}
                 onNativeAdFailedToLoad={(e: AdWhaleNativeTemplateError) => {
-                  setNativeKind('none');
+                  // 로드에 실패해도 광고 뷰를 빼지 않고, 앱으로 돌아올 때 다시 로드합니다.
+                  // Android 는 자동 갱신이 실패해도 띄워 둔 광고가 그대로 보입니다. 그 밖에는 광고가 없으니 영역을 숨깁니다.
+                  setNativeLoaded(false);
+                  nativeNeedsReload.current = true;
+                  nativeShowAfterReload.current = false;
+                  if (!(Platform.OS === 'android' && nativeShown)) {
+                    setHideNative(true);
+                  }
                   setDebugInfo(
                     `템플릿 로드 실패: ${e.statusCode} ${e.message}\n`,
                   );
@@ -1197,11 +1262,26 @@ const GuideSampleAndroidScreen: React.FC<GuideSampleAndroidScreenProps> = ({
                 gcoder={{ lt: 37.48, lng: 126.89 }}
                 style={{ flex: 1, width: '100%' }}
                 onNativeAdLoaded={() => {
+                  if (nativeShowAfterReload.current) {
+                    // 앱 복귀 때 다시 로드한 광고는 바로 showAd() 로 띄웁니다.
+                    nativeShowAfterReload.current = false;
+                    customRef.current?.showAd();
+                    setHideNative(false);
+                    setDebugInfo('네이티브 커스텀 다시 로드 완료\n');
+                    return;
+                  }
                   setNativeLoaded(true);
                   setDebugInfo('네이티브 커스텀 로드 완료\n');
                 }}
                 onNativeAdFailedToLoad={(e: AdWhaleNativeCustomError) => {
-                  setNativeKind('none');
+                  // 로드에 실패해도 광고 뷰를 빼지 않고, 앱으로 돌아올 때 다시 로드합니다.
+                  // Android 는 자동 갱신이 실패해도 띄워 둔 광고가 그대로 보입니다. 그 밖에는 광고가 없으니 영역을 숨깁니다.
+                  setNativeLoaded(false);
+                  nativeNeedsReload.current = true;
+                  nativeShowAfterReload.current = false;
+                  if (!(Platform.OS === 'android' && nativeShown)) {
+                    setHideNative(true);
+                  }
                   setDebugInfo(
                     `커스텀 로드 실패: ${e.statusCode} ${e.message}\n`,
                   );
@@ -1239,7 +1319,9 @@ const GuideSampleAndroidScreen: React.FC<GuideSampleAndroidScreenProps> = ({
             height:
               !bannerActive || !bannerPlacementUid
                 ? 60
-                : bannerHeightFor(bannerAdSize) + 20,
+                : hideBanner
+                  ? 0
+                  : bannerHeightFor(bannerAdSize) + 20,
           },
         ]}>
         {!bannerActive || !bannerPlacementUid ? (
@@ -1261,19 +1343,24 @@ const GuideSampleAndroidScreen: React.FC<GuideSampleAndroidScreenProps> = ({
             placementName="guide_banner"
             region="서울시 강남구"
             gcoder={{ lt: 37.5665, lng: 126.978 }}
+            // 숨길 때는 배너를 빼지 않고 높이만 0으로 줄입니다(빼면 광고 객체가 정리됩니다)
             style={{
-              height: bannerHeightFor(bannerAdSize),
+              height: hideBanner ? 0 : bannerHeightFor(bannerAdSize),
               width: '100%',
             }}
-            loadAd={bannerActive && bannerLoadReady}
-            onAdLoaded={() =>
-              setDebugInfo('배너 로드 성공 (하단 슬롯)\n')
-            }
-            onAdLoadFailed={e =>
-              setDebugInfo(
-                `배너 로드 실패: ${e.statusCode} ${e.message}\n`,
-              )
-            }
+            loadAd={bannerActive && bannerLoadReady && !bannerPaused}
+            onAdLoaded={() => {
+              bannerHasAd.current = true;
+              setHideBanner(false);
+              setDebugInfo('배너 로드 성공 (하단 슬롯)\n');
+            }}
+            onAdLoadFailed={e => {
+              // 실패하면 자동 갱신이 멈춥니다. loadAd 를 false 로 두었다가 앱으로 돌아올 때 true 로 바꿔 다시 로드합니다.
+              setBannerPaused(true);
+              // Android 는 받은 광고가 그대로 보이고, iOS 는 광고가 남지 않습니다.
+              setHideBanner(!(Platform.OS === 'android' && bannerHasAd.current));
+              setDebugInfo(`배너 로드 실패: ${e.statusCode} ${e.message}\n`);
+            }}
           />
         )}
       </View>

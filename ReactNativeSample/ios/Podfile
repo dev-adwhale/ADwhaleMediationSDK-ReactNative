@@ -53,6 +53,16 @@ target 'ReactNativeSample' do
       end
     end
 
+    # Xcode 27 이상은 최소 iOS 15.0 미만 대상을 빌드하지 않습니다.
+    # 광고 네트워크 pod 일부(리소스 묶음)가 10.0~13.0 으로 잡혀 있어 앱과 같은 최소 버전으로 맞춥니다.
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |cfg|
+        if cfg.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < min_ios_version_supported.to_f
+          cfg.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = min_ios_version_supported
+        end
+      end
+    end
+
     # Mediation 어댑터(InMobi 등) 사용 시 필요: 앱 타겟 Other Linker Flags 에 -ObjC
     app_project_path = File.join(__dir__, 'ReactNativeSample.xcodeproj')
     if File.exist?(app_project_path)

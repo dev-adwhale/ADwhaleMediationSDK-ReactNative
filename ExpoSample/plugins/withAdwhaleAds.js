@@ -9,6 +9,8 @@
 //        source 'https://github.com/dev-adwhale/AdWhaleSDK_iOS.git'
 //   2) 앱 타겟 OTHER_LDFLAGS 에 -ObjC (미디에이션 어댑터의 카테고리 로딩용)
 //   3) (Android) 앱 build.gradle 에 미디에이션 어댑터 의존성 주입
+//   4) Podfile post_install 에서 pod 대상의 최소 iOS 버전을 앱과 같게 맞춤
+//      (Xcode 27 이상은 15.0 미만 대상을 빌드하지 않는데, 광고 네트워크 pod 일부가 10.0~13.0 으로 잡혀 있음)
 //
 // ⚠️ 3번은 "테스트용"이다. 실제 제품에서는 SDK 배포 후, 앱 개발자가
 //    연동 가이드를 보고 자기 앱 build.gradle 에 직접 추가하는 항목이다.
@@ -46,10 +48,10 @@ const CDN_SOURCE = 'https://cdn.cocoapods.org/';
 // [테스트용] AdMob 미디에이션 어댑터 의존성 — 실제 배포 시엔 앱 개발자가 가이드대로 추가
 const ANDROID_ADAPTER_DEPS = `
     // === [AdWhale 테스트용] 미디에이션 어댑터 (배포 시엔 가이드 보고 앱에서 직접 추가) ===
-    implementation "net.adwhale.sdk.cauly.adapter:cauly-sdk:3.5.47.3"
+    implementation "net.adwhale.sdk.cauly.adapter:cauly-sdk:3.5.47.4"
     implementation "net.adwhale.sdk.admize.adapter:admize-sdk:1.0.10.1"
     implementation "net.adwhale.sdk.adfit.adapter:adfit-sdk:3.21.17.9"
-    implementation "net.adwhale.sdk.admob.adapter:admob-sdk:25.4.0.1"
+    implementation "net.adwhale.sdk.admob.adapter:admob-sdk:25.4.0.2"
     implementation "net.adwhale.sdk.levelplay.adapter:levelplay-sdk:8.12.0.9"
     implementation 'com.google.ads.mediation:applovin:13.6.4.2' // Admob-AppLovin
     implementation 'com.google.ads.mediation:fyber:8.4.7.1' // Admob-DT Exchange
@@ -189,6 +191,45 @@ const withAdwhalePodSources = (config) =>
           `source '${CDN_SOURCE}'\n` + `source '${ADWHALE_SOURCE}'\n\n`;
         contents = sourceBlock + contents;
         fs.writeFileSync(podfilePath, contents, 'utf8');
+      }
+      return cfg;
+    },
+  ]);
+
+/** Podfile post_install 에서 pod 대상의 최소 iOS 버전을 앱과 같게 맞춤 (중복 없이, react_native_post_install 호출 뒤에) */
+const POD_DEPLOYMENT_TARGET_MARKER = 'Xcode 27 이상은 최소 iOS 15.0 미만 대상을 빌드하지 않습니다.';
+const POD_DEPLOYMENT_TARGET_BLOCK = `
+    # Xcode 27 이상은 최소 iOS 15.0 미만 대상을 빌드하지 않습니다.
+    # 광고 네트워크 pod 일부(리소스 묶음)가 10.0~13.0 으로 잡혀 있어 앱과 같은 최소 버전으로 맞춥니다.
+    app_deployment_target = podfile_properties['ios.deploymentTarget'] || '15.1'
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |cfg|
+        if cfg.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < app_deployment_target.to_f
+          cfg.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = app_deployment_target
+        end
+      end
+    end
+`;
+
+const withPodDeploymentTarget = (config) =>
+  withDangerousMod(config, [
+    'ios',
+    async (cfg) => {
+      const podfilePath = path.join(
+        cfg.modRequest.platformProjectRoot,
+        'Podfile'
+      );
+      let contents = fs.readFileSync(podfilePath, 'utf8');
+
+      if (!contents.includes(POD_DEPLOYMENT_TARGET_MARKER)) {
+        const next = contents.replace(
+          /(react_native_post_install\([\s\S]*?\n\s*\)\n)/,
+          (match) => `${match}${POD_DEPLOYMENT_TARGET_BLOCK}`
+        );
+        if (next === contents) {
+          throw new Error('[withAdwhaleAds] Podfile 에서 react_native_post_install 호출을 찾지 못했습니다.');
+        }
+        fs.writeFileSync(podfilePath, next, 'utf8');
       }
       return cfg;
     },
@@ -457,7 +498,9 @@ module.exports = (config) =>
             withAdwhaleManifestMeta(
               withGradleHeap(
                 withAndroidAdapters(
-                  withObjCLinkerFlag(withAdwhalePodSources(config))
+                  withObjCLinkerFlag(
+                    withPodDeploymentTarget(withAdwhalePodSources(config))
+                  )
                 )
               )
             )
